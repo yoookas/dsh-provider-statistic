@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { TpsStore } from '../lib/store.js'
+import { ProviderStore } from '../lib/store.js'
 
 const root = process.env.DSH_SESSIONS_DIR ?? '/root/.dsh/sessions'
 const files = []
@@ -40,21 +40,28 @@ const persistence = {
 }
 const logger = { warn: (...args) => console.warn(...args) }
 const ctx = { get: name => name === 'sessionPersistence' ? persistence : undefined, logger }
-const store = new TpsStore(ctx, { concurrency: 6 })
+const store = new ProviderStore(ctx, { concurrency: 6 })
 const started = Date.now()
 await store.refresh()
 console.log('scan ms', Date.now() - started, store.status())
 const result = store.query({ timeZone: 'Asia/Shanghai' })
 console.log('status', result.status, 'range', result.range, 'totals', {
   turns: result.totals.turns,
-  responses: result.totals.responses,
+  requests: result.totals.requests,
+  successes: result.totals.successes,
+  errors: result.totals.errors,
+  errorRate: result.totals.errorRate,
+  ttftAvgMs: result.totals.ttftAvgMs,
+  ttftP90Ms: result.totals.ttftP90Ms,
   tokens: result.totals.tokens,
   avgTps: result.totals.avgTps,
   providers: result.totals.providers,
   days: result.totals.activeDays,
 })
 console.log('providers', result.providers.map(p => ({
-  provider: p.provider, turns: p.turns, tokens: p.tokens, avg: Math.round(p.avgTps*10)/10, median: Math.round(p.medianTps*10)/10,
+  provider: p.provider, turns: p.turns, requests: p.requests, errors: p.errors,
+  errorRate: Math.round(p.errorRate*1000)/10, ttft: Math.round(p.ttftAvgMs), ttftP90: Math.round(p.ttftP90Ms),
+  tokens: p.tokens, avg: Math.round(p.avgTps*10)/10, median: Math.round(p.medianTps*10)/10,
 })))
 console.log('daily points', result.daily.points.length, 'heat rows', result.heatmap.rows.length)
 const filtered = store.query({ timeZone: 'Asia/Shanghai', provider: result.providers[0]?.provider, from: result.range.from, to: result.range.to })

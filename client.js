@@ -1,10 +1,10 @@
 /**
- * Browser half of `dsh-tps-statistic`.
+ * Browser half of `dsh-provider-statistic`.
  *
  * The panel is a root-scoped `main` page opened from a `sidebar.panellist`
  * entry. It reads the Host aggregation endpoint, renders provider summaries and
- * three SVG views (daily trend, time-of-day profile, day × slot heatmap), and
- * owns its date/provider filters locally.
+ * four SVG views (daily TPS, daily TTFT, time-of-day TPS, day × slot TPS
+ * heatmap), and owns its date/provider filters locally.
  *
  * No Harness Client package is imported at runtime: React comes from the
  * browser module table and every other surface is plain DOM styled with the
@@ -12,7 +12,7 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-tps-statistic',
+  id: 'dsh-provider-statistic',
   factory(require) {
     const React = require('react')
     const {
@@ -20,9 +20,9 @@ window.__ModuleLoader__.load({
     } = React
     const h = React.createElement
 
-    const NS = 'tpsStatistic'
-    const PANEL_ID = 'tps-statistic'
-    const API = '/api/dsh-tps-statistic'
+    const NS = 'providerStatistic'
+    const PANEL_ID = 'provider-statistic'
+    const API = '/api/dsh-provider-statistic'
     const PALETTE = [
       'var(--dsw-alias-state-business-primary, #4176e6)',
       'var(--dsw-alias-state-done-primary, #7c3aed)',
@@ -35,9 +35,9 @@ window.__ModuleLoader__.load({
     ]
 
     const ZH = {
-      panel: 'TPS 统计',
-      title: 'TPS 统计',
-      subtitle: '跨会话观察模型生成速度：按轮次汇总 tok/s，再按提供商、日期与时段拆解。',
+      panel: '模型提供商统计',
+      title: '模型提供商统计',
+      subtitle: '跨会话观察模型提供商的吞吐、首 token 延迟与错误率；按轮次、日期与时段拆解。',
       refresh: '刷新数据',
       refreshing: '正在刷新…',
       refreshingShort: '后台刷新中',
@@ -55,24 +55,24 @@ window.__ModuleLoader__.load({
       updated: '更新于 {time}',
       timezoneNote: '按 {zone} 分桶',
       summary: '已扫描 {sessions} 个会话 · {turns} 轮 · {responses} 次模型响应',
-      rangeSummary: '所选范围 {turns} 轮 · {responses} 次有效计时响应',
-      librarySummary: '全库扫描 {sessions} 个会话 · 计时覆盖 {percent}%',
+      rangeSummary: '所选范围 {turns} 轮 · {responses} 次成功响应 · {errors} 次失败',
+      librarySummary: '全库扫描 {sessions} 个会话 · TPS 计时覆盖 {percent}%',
       allTimeRange: '全部时间（{from} 至 {to}）',
       coverage: '有效计时覆盖 {percent}%',
-      coverageLabel: '全库计时覆盖',
+      coverageLabel: '全库 TPS 计时覆盖',
       excluded: '全库未纳入 {count} 次（无用量、无首 token 时间、中断或异常）',
       excludedLabel: '未纳入',
-      measured: '全库有效计时响应',
+      measured: '全库有效 TPS 响应',
       scanTime: '扫描耗时',
       tpsFormula: '每轮 tok/s = 该轮所有已计时模型响应的输出 tokens 总和 ÷ 生成耗时总和（首 token → 完成）。',
       tpsCaveat: '仅统计有用量与流式时间戳的轮次；提供商来自会话的 request header。',
-      noData: '这个范围内还没有可统计的轮次',
+      noData: '这个范围内还没有可统计的模型请求',
       noDataGlyph: '暂无',
-      noDataHint: '试试放宽日期范围，或在有模型响应的会话里完成一轮对话。',
+      noDataHint: '试试放宽日期范围，或先在有模型响应的会话里完成一轮对话。',
       loadError: '读取统计失败',
       retry: '重试',
       providerTable: '按提供商',
-      providerTableNote: '平均 TPS 按输出 tokens 加权；中位数与 P90 按每轮 TPS 计算。',
+      providerTableNote: '平均 TPS 按输出 tokens 加权；首 token 取成功响应的步骤开始→首 token；错误率为失败尝试 ÷（成功响应 + 失败尝试）。',
       shareOverall: '整体占比',
       turnSampleNote: '同一轮内若切换提供商或模型，会按提供商拆成多个计时样本。',
       avgTps: '平均 TPS',
@@ -98,7 +98,9 @@ window.__ModuleLoader__.load({
       rangeAll: '全部时间',
       rangeLabel: '{from} 至 {to}',
       turnsCount: '{count} 轮',
-      responsesCount: '{count} 次响应',
+      requestsCount: '{count} 请求',
+      responsesCount: '{count} 次成功响应',
+      successesCount: '{count} 成功',
       unknownProvider: '未记录提供商',
       models: '模型',
       activeDays: '活跃天数',
@@ -111,7 +113,7 @@ window.__ModuleLoader__.load({
       filterByProvider: '筛选 {provider}',
       clearFilter: '取消筛选',
       selected: '已筛选',
-      tableAria: '按模型提供商的 TPS 汇总',
+      tableAria: '按模型提供商的吞吐、延迟与错误率汇总',
       chartAria: 'TPS 折线图',
       dailyAria: '每日平均 TPS 折线图',
       hourlyAria: '一天中的平均 TPS 折线图',
@@ -120,9 +122,29 @@ window.__ModuleLoader__.load({
       dateRange: '日期范围',
       presets: '快捷范围',
       kpiAvg: '所选范围平均 TPS',
+      kpiTtft: '平均首 token',
+      kpiErrorRate: '请求错误率',
       kpiTurns: '轮次',
       kpiTokens: '输出 tokens',
       kpiProviders: '提供商',
+      ttft: '首 token',
+      ttftAvg: '平均首 token',
+      ttftP90: 'P90 首 token',
+      ttftMeasured: '首 token 样本',
+      errorRate: '错误率',
+      errors: '失败尝试',
+      requests: '请求数',
+      successes: '成功响应',
+      errorCodes: '错误码',
+      errorBreakdown: '错误码分布',
+      errorBreakdownNote: '所选范围内失败模型尝试的错误码；按次数排序，显示前 5 个及其余。',
+      otherErrors: '其他',
+      noErrors: '无错误',
+      ttftChart: '每日平均首 token 时间',
+      ttftChartNote: '按每次模型响应的步骤开始日期聚合；只统计成功流式响应。',
+      ttftAria: '每日平均首 token 时间折线图',
+      ttftFormula: '首 token 时间 = 步骤开始 → 第一个文本/推理/工具参数 token；只统计成功流式响应。',
+      errorFormula: '错误率 = 失败的模型尝试 ÷（成功响应 + 失败尝试）；用户取消与未完成尝试不计入。',
       refreshTitle: '重新扫描所有会话的持久化日志',
       autoRefresh: '数据每 2 分钟自动检查一次',
       noMeasurements: '没有计时数据',
@@ -134,9 +156,9 @@ window.__ModuleLoader__.load({
     }
 
     const EN = {
-      panel: 'TPS analytics',
-      title: 'TPS analytics',
-      subtitle: 'Model generation speed across sessions: per-turn tok/s, split by provider, date, and time slot.',
+      panel: 'Provider statistics',
+      title: 'Provider statistics',
+      subtitle: 'Throughput, first-token latency, and request error rate across sessions, split by provider, date, and time slot.',
       refresh: 'Refresh data',
       refreshing: 'Refreshing…',
       refreshingShort: 'Refreshing in background',
@@ -154,24 +176,24 @@ window.__ModuleLoader__.load({
       updated: 'Updated {time}',
       timezoneNote: 'Bucketed by {zone}',
       summary: 'Scanned {sessions} sessions · {turns} turns · {responses} model responses',
-      rangeSummary: 'Selected range · {turns} turns · {responses} measured responses',
-      librarySummary: 'All sessions · {sessions} scanned · {percent}% timing coverage',
+      rangeSummary: 'Selected range · {turns} turns · {responses} successful responses · {errors} failed',
+      librarySummary: 'All sessions · {sessions} scanned · {percent}% TPS timing coverage',
       allTimeRange: 'All time ({from} to {to})',
       coverage: 'Timing coverage {percent}%',
-      coverageLabel: 'All-session timing coverage',
+      coverageLabel: 'TPS timing coverage',
       excluded: 'All sessions: {count} responses excluded (no usage, no first-token time, interrupted, or invalid)',
       excludedLabel: 'Excluded',
-      measured: 'All-session measured responses',
+      measured: 'TPS-measured responses',
       scanTime: 'Scan time',
       tpsFormula: 'Per-turn tok/s = sum of output tokens across measured model responses in the turn ÷ sum of generation windows (first token → completion).',
       tpsCaveat: 'Only turns with usage and stream timestamps count; the provider comes from each session’s request header.',
-      noData: 'No turns to measure in this range',
+      noData: 'No model requests in this range',
       noDataGlyph: 'No data',
       noDataHint: 'Try a wider date range, or finish a turn in a session with model responses.',
       loadError: 'Could not load statistics',
       retry: 'Retry',
       providerTable: 'By provider',
-      providerTableNote: 'Average TPS is token-weighted; median and P90 are computed over per-turn TPS.',
+      providerTableNote: 'Average TPS is token-weighted; TTFT is step start → first token for successful streams; error rate = failed attempts ÷ (successful responses + failed attempts).',
       shareOverall: 'Share of all',
       turnSampleNote: 'A turn that changes provider or model is split into one timing sample per provider.',
       avgTps: 'Avg TPS',
@@ -197,7 +219,9 @@ window.__ModuleLoader__.load({
       rangeAll: 'All time',
       rangeLabel: '{from} to {to}',
       turnsCount: '{count} turns',
-      responsesCount: '{count} responses',
+      requestsCount: '{count} requests',
+      responsesCount: '{count} successful responses',
+      successesCount: '{count} ok',
       unknownProvider: 'Unknown provider',
       models: 'Models',
       activeDays: 'Active days',
@@ -210,7 +234,7 @@ window.__ModuleLoader__.load({
       filterByProvider: 'Filter by {provider}',
       clearFilter: 'Clear filter',
       selected: 'Filtered',
-      tableAria: 'TPS summary by model provider',
+      tableAria: 'Provider throughput, latency, and error summary',
       chartAria: 'TPS line chart',
       dailyAria: 'Daily average TPS line chart',
       hourlyAria: 'Average TPS by time of day line chart',
@@ -219,9 +243,29 @@ window.__ModuleLoader__.load({
       dateRange: 'Date range',
       presets: 'Quick ranges',
       kpiAvg: 'Average TPS in range',
+      kpiTtft: 'Average TTFT',
+      kpiErrorRate: 'Request error rate',
       kpiTurns: 'Turns',
       kpiTokens: 'Output tokens',
       kpiProviders: 'Providers',
+      ttft: 'TTFT',
+      ttftAvg: 'Average TTFT',
+      ttftP90: 'P90 TTFT',
+      ttftMeasured: 'TTFT samples',
+      errorRate: 'Error rate',
+      errors: 'Failed attempts',
+      requests: 'Requests',
+      successes: 'Successful responses',
+      errorCodes: 'Error codes',
+      errorBreakdown: 'Error breakdown',
+      errorBreakdownNote: 'Failure codes for model attempts in the selected range, ordered by count: top five plus the remainder.',
+      otherErrors: 'Other',
+      noErrors: 'No errors',
+      ttftChart: 'Daily average TTFT',
+      ttftChartNote: 'Aggregated by each model response’s step start date; successful streams only.',
+      ttftAria: 'Daily average TTFT line chart',
+      ttftFormula: 'TTFT = step start → first text, reasoning, or tool-argument token; successful streams only.',
+      errorFormula: 'Error rate = failed model attempts ÷ (successful responses + failed attempts); user cancellations and incomplete attempts are excluded.',
       refreshTitle: 'Re-scan every durable session log',
       autoRefresh: 'Data is checked automatically every 2 minutes',
       noMeasurements: 'No timing data',
@@ -341,6 +385,12 @@ window.__ModuleLoader__.load({
       return `${formatNumber(seconds, 1)} s`
     }
 
+    function formatLatency(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return '—'
+      if (ms >= 999.5) return `${formatNumber(ms / 1000, ms >= 10_000 ? 1 : 2)} s`
+      return `${formatNumber(ms, 0)} ms`
+    }
+
     function formatPercent(value) {
       if (!Number.isFinite(value)) return '—'
       return `${formatNumber(value * 100, 1)}%`
@@ -401,7 +451,7 @@ window.__ModuleLoader__.load({
       return body
     }
 
-    function useTpsData(from, to, provider) {
+    function useProviderData(from, to, provider) {
       const [state, setState] = useState({
         phase: 'loading',
         data: null,
@@ -552,12 +602,12 @@ window.__ModuleLoader__.load({
       return [ref, Math.max(240, width)]
     }
 
-    function TpsPage(props) {
+    function ProviderPage(props) {
       const t = createTranslator(props)
       const today = useMemo(() => localDateKey(), [])
       const [range, setRange] = useState(() => ({ from: addDaysKey(today, -29), to: today }))
       const [provider, setProvider] = useState(null)
-      const [state, refresh] = useTpsData(range.from, range.to, provider)
+      const [state, refresh] = useProviderData(range.from, range.to, provider)
       const data = state.data
       const scan = data?.scan
       const busy = state.loading || data?.refreshing === true
@@ -577,8 +627,15 @@ window.__ModuleLoader__.load({
       const colorFor = useCallback(providerId => colorMap.get(providerId) ?? PALETTE[0], [colorMap])
       const chartProviders = useMemo(() => {
         if (data === undefined || data === null) return []
-        if (data.provider !== null) return data.providers.filter(entry => entry.provider === data.provider)
-        return data.providers.slice(0, 6)
+        const usable = data.providers.filter(entry => entry.tokens > 0)
+        if (data.provider !== null) return usable
+        return usable.slice(0, 6)
+      }, [data])
+      const latencyProviders = useMemo(() => {
+        if (data === undefined || data === null) return []
+        const usable = data.providers.filter(entry => entry.ttftMeasured > 0)
+        if (data.provider !== null) return usable
+        return usable.slice(0, 6)
       }, [data])
 
       const presets = useMemo(() => [
@@ -636,7 +693,7 @@ window.__ModuleLoader__.load({
                 ? h(LoadingState, { t })
                 : data !== null
                   ? h(Dashboard, {
-                      t, data, scan, chartProviders, colorFor, provider, toggleProvider,
+                      t, data, scan, chartProviders, latencyProviders, colorFor, provider, toggleProvider,
                     })
                   : h(LoadingState, { t }),
         ),
@@ -647,7 +704,7 @@ window.__ModuleLoader__.load({
       const data = state.data
       return h('header', { className: 'tpsx-header' },
         h('div', { className: 'tpsx-heading' },
-          h('div', { className: 'tpsx-eyebrow' }, 'TPS · tok/s'),
+          h('div', { className: 'tpsx-eyebrow' }, 'TPS · TTFT · ERR'),
           h('div', { className: 'tpsx-title-row' },
             h('h1', { className: 'tpsx-title' }, t('title')),
             data?.refreshing === true
@@ -749,8 +806,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Dashboard({ t, data, scan, chartProviders, colorFor, provider, toggleProvider }) {
-      if (data.totals.turns === 0) {
+    function Dashboard({ t, data, scan, chartProviders, latencyProviders, colorFor, provider, toggleProvider }) {
+      if (data.totals.turns === 0 && data.totals.requests === 0) {
         return h('div', { className: 'tpsx-stack' },
           h(EmptyState, { t, data }),
           h(MeasurementNote, { t }),
@@ -758,9 +815,10 @@ window.__ModuleLoader__.load({
       }
       return h('div', { className: 'tpsx-stack' },
         h(StatsBand, { t, data, scan }),
+        h(ProviderTable, { t, data, provider, toggleProvider, colorFor }),
         h('div', { className: 'tpsx-two-col' },
-          h(ProviderTable, { t, data, provider, toggleProvider, colorFor }),
           h(MeasurementNote, { t, scan }),
+          h(ErrorBreakdown, { t, totals: data.totals }),
         ),
         h(LineCard, {
           t,
@@ -777,6 +835,28 @@ window.__ModuleLoader__.load({
               return value === undefined
                 ? { x: point.ts, y: null }
                 : { x: point.ts, y: value.avgTps, turns: value.turns, tokens: value.tokens, decodeMs: value.decodeMs }
+            }),
+          })),
+          xKind: 'date',
+          range: [data.range.fromTs, data.range.toTs],
+          t,
+        }),
+        h(LineCard, {
+          t,
+          title: t('ttftChart'),
+          note: t('ttftChartNote'),
+          aria: t('ttftAria'),
+          zone: data.timeZone,
+          metric: 'ttft',
+          series: latencyProviders.map(entry => ({
+            key: entry.provider,
+            label: providerLabel(entry.provider, t),
+            color: colorFor(entry.provider),
+            points: data.daily.points.map(point => {
+              const value = point.providers[entry.provider]
+              return value === undefined || value.ttftMeasured === 0
+                ? { x: point.ts, y: null }
+                : { x: point.ts, y: value.ttftAvgMs, turns: value.turns, requests: value.requests, errors: value.errors }
             }),
           })),
           xKind: 'date',
@@ -824,14 +904,24 @@ window.__ModuleLoader__.load({
             h('span', null, t('p90Tps') + ' ' + formatTps(totals.p90Tps)),
           ),
         ),
-        h(KpiCard, { label: t('kpiTurns'), value: formatNumber(totals.turns, 0), foot: t('responsesCount', { count: formatNumber(totals.responses, 0) }) }),
+        h(KpiCard, {
+          label: t('kpiTtft'),
+          value: totals.ttftMeasured > 0 ? formatLatency(totals.ttftAvgMs) : '—',
+          foot: t('ttftP90') + ' ' + (totals.ttftMeasured > 0 ? formatLatency(totals.ttftP90Ms) : '—'),
+        }),
+        h(KpiCard, {
+          label: t('kpiErrorRate'),
+          value: totals.requests > 0 ? formatPercent(totals.errorRate) : '—',
+          foot: `${formatNumber(totals.errors, 0)} / ${formatNumber(totals.requests, 0)}`,
+        }),
+        h(KpiCard, { label: t('kpiTurns'), value: formatNumber(totals.turns, 0), foot: t('responsesCount', { count: formatNumber(totals.successes, 0) }) }),
         h(KpiCard, { label: t('kpiTokens'), value: formatCompact(totals.tokens), foot: `${t('decodeTime')} ${formatSeconds(totals.decodeMs)}` }),
-        h(KpiCard, { label: t('kpiProviders'), value: formatNumber(totals.providers, 0), foot: t('activeDays') + ' ' + formatNumber(totals.activeDays, 0) }),
         h('div', { className: 'tpsx-scan-note' },
           h('div', { className: 'tpsx-scan-line' },
             h('span', { className: 'tpsx-scan-strong' }, t('rangeSummary', {
               turns: formatNumber(totals.turns, 0),
-              responses: formatNumber(totals.responses, 0),
+              responses: formatNumber(totals.successes, 0),
+              errors: formatNumber(totals.errors, 0),
             })),
             h('span', { className: 'tpsx-scan-muted' }, t('librarySummary', {
               sessions: formatNumber(scan?.sessions ?? 0, 0),
@@ -868,14 +958,14 @@ window.__ModuleLoader__.load({
               }, t('clearFilter'))
             : null,
         ),
-        h('div', { className: 'tpsx-table-wrap' },
+        h('div', { className: 'tpsx-table-wrap tpsx-provider-table-wrap' },
           h('table', { className: 'tpsx-table', 'aria-label': t('tableAria') },
             h('thead', null,
               h('tr', null,
                 h('th', { scope: 'col' }, t('provider')),
                 h('th', { scope: 'col', className: 'tpsx-num' }, t('avgTps')),
-                h('th', { scope: 'col', className: 'tpsx-num' }, t('medianTps')),
-                h('th', { scope: 'col', className: 'tpsx-num' }, t('p90Tps')),
+                h('th', { scope: 'col', className: 'tpsx-num' }, t('ttft')),
+                h('th', { scope: 'col', className: 'tpsx-num' }, t('errorRate')),
                 h('th', { scope: 'col', className: 'tpsx-num' }, t('turns')),
                 h('th', { scope: 'col', className: 'tpsx-num' }, t('tokens')),
                 h('th', { scope: 'col', className: 'tpsx-num' }, t('decodeTime')),
@@ -885,6 +975,9 @@ window.__ModuleLoader__.load({
             h('tbody', null,
               data.providers.map(entry => {
                 const active = provider === entry.provider
+                const errorTitle = entry.errorCodes.length > 0
+                  ? entry.errorCodes.map(code => `${code.code} × ${code.count}`).join('\n')
+                  : t('noErrors')
                 return h('tr', {
                   key: entry.provider,
                   className: active ? 'tpsx-tr tpsx-tr-active' : 'tpsx-tr',
@@ -913,10 +1006,26 @@ window.__ModuleLoader__.load({
                         )
                       : null,
                   ),
-                  h('td', { className: 'tpsx-num tpsx-strong' }, formatTps(entry.avgTps)),
-                  h('td', { className: 'tpsx-num' }, formatTps(entry.medianTps)),
-                  h('td', { className: 'tpsx-num' }, formatTps(entry.p90Tps)),
-                  h('td', { className: 'tpsx-num' }, formatNumber(entry.turns, 0)),
+                  h('td', { className: 'tpsx-num' },
+                    h('span', { className: 'tpsx-metric-strong' }, formatTps(entry.avgTps)),
+                    h('span', { className: 'tpsx-metric-sub' },
+                      `${t('medianTps')} ${formatTps(entry.medianTps)} · ${t('p90Tps')} ${formatTps(entry.p90Tps)}`),
+                  ),
+                  h('td', { className: 'tpsx-num', title: entry.ttftMeasured > 0 ? `${t('ttftMeasured')}: ${entry.ttftMeasured}` : t('noMeasurements') },
+                    h('span', { className: 'tpsx-metric-strong' }, entry.ttftMeasured > 0 ? formatLatency(entry.ttftAvgMs) : '—'),
+                    h('span', { className: 'tpsx-metric-sub' },
+                      entry.ttftMeasured > 0 ? `${t('p90Tps')} ${formatLatency(entry.ttftP90Ms)}` : t('noMeasurements')),
+                  ),
+                  h('td', { className: 'tpsx-num', title: errorTitle },
+                    h('span', { className: entry.errors > 0 ? 'tpsx-metric-strong tpsx-metric-error' : 'tpsx-metric-strong' },
+                      entry.requests > 0 ? formatPercent(entry.errorRate) : '—'),
+                    h('span', { className: 'tpsx-metric-sub' },
+                      `${formatNumber(entry.errors, 0)} / ${formatNumber(entry.requests, 0)}`),
+                  ),
+                  h('td', { className: 'tpsx-num' },
+                    h('span', { className: 'tpsx-metric-strong' }, formatNumber(entry.turns, 0)),
+                    h('span', { className: 'tpsx-metric-sub' }, t('successesCount', { count: formatNumber(entry.successes, 0) })),
+                  ),
                   h('td', { className: 'tpsx-num' }, formatCompact(entry.tokens)),
                   h('td', { className: 'tpsx-num tpsx-muted' }, formatSeconds(entry.decodeMs)),
                   h('td', { className: 'tpsx-share-col' },
@@ -935,9 +1044,63 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
+        h('div', { className: 'tpsx-mobile-providers' },
+          data.providers.map(entry => {
+            const active = provider === entry.provider
+            const errorTitle = entry.errorCodes.length > 0
+              ? entry.errorCodes.map(code => `${code.code} × ${code.count}`).join('\n')
+              : t('noErrors')
+            return h('div', { key: entry.provider, className: active ? 'tpsx-mobile-provider tpsx-mobile-provider-active' : 'tpsx-mobile-provider' },
+              h('button', {
+                type: 'button',
+                className: 'tpsx-provider-button',
+                onClick: () => toggleProvider(entry.provider),
+                'aria-pressed': active,
+              },
+                h('span', { className: 'tpsx-swatch', style: { background: colorFor(entry.provider) } }),
+                h('span', { className: 'tpsx-provider-name' }, providerLabel(entry.provider, t)),
+                active ? h('span', { className: 'tpsx-mini-tag' }, t('selected')) : null,
+              ),
+              h('div', { className: 'tpsx-mobile-metrics' },
+                h('div', { className: 'tpsx-mobile-metric' },
+                  h('span', { className: 'tpsx-mobile-label' }, t('avgTps')),
+                  h('strong', null, formatTps(entry.avgTps)),
+                  h('span', { className: 'tpsx-mobile-sub' }, `${t('medianTps')} ${formatTps(entry.medianTps)} · ${t('p90Tps')} ${formatTps(entry.p90Tps)}`),
+                ),
+                h('div', { className: 'tpsx-mobile-metric' },
+                  h('span', { className: 'tpsx-mobile-label' }, t('ttft')),
+                  h('strong', null, entry.ttftMeasured > 0 ? formatLatency(entry.ttftAvgMs) : '—'),
+                  h('span', { className: 'tpsx-mobile-sub' }, entry.ttftMeasured > 0 ? `P90 ${formatLatency(entry.ttftP90Ms)}` : t('noMeasurements')),
+                ),
+                h('div', { className: 'tpsx-mobile-metric' },
+                  h('span', { className: 'tpsx-mobile-label' }, t('errorRate')),
+                  h('strong', { className: entry.errors > 0 ? 'tpsx-metric-error' : undefined }, entry.requests > 0 ? formatPercent(entry.errorRate) : '—'),
+                  h('span', { className: 'tpsx-mobile-sub', title: errorTitle }, `${formatNumber(entry.errors, 0)} / ${formatNumber(entry.requests, 0)}`),
+                ),
+                h('div', { className: 'tpsx-mobile-metric' },
+                  h('span', { className: 'tpsx-mobile-label' }, t('turns')),
+                  h('strong', null, formatNumber(entry.turns, 0)),
+                  h('span', { className: 'tpsx-mobile-sub' }, t('successesCount', { count: formatNumber(entry.successes, 0) })),
+                ),
+                h('div', { className: 'tpsx-mobile-metric' },
+                  h('span', { className: 'tpsx-mobile-label' }, t('tokens')),
+                  h('strong', null, formatCompact(entry.tokens)),
+                  h('span', { className: 'tpsx-mobile-sub' }, formatSeconds(entry.decodeMs)),
+                ),
+                h('div', { className: 'tpsx-mobile-metric' },
+                  h('span', { className: 'tpsx-mobile-label' }, t('share')),
+                  h('strong', null, formatPercent(entry.share)),
+                  h('span', { className: 'tpsx-mobile-sub' }, `${formatNumber(entry.models.length, 0)} ${t('models')}`),
+                ),
+              ),
+            )
+          }),
+        ),
         data.provider !== null
           ? h('div', { className: 'tpsx-card-foot' },
-              t('filterByProvider', { provider: providerLabel(data.provider, t) }) + ' · ' + t('turnsCount', { count: formatNumber(totals.turns, 0) }))
+              t('filterByProvider', { provider: providerLabel(data.provider, t) }) + ' · '
+              + t('turnsCount', { count: formatNumber(totals.turns, 0) }) + ' · '
+              + t('errorRate') + ' ' + (totals.requests > 0 ? formatPercent(totals.errorRate) : '—'))
           : null,
       )
     }
@@ -949,6 +1112,8 @@ window.__ModuleLoader__.load({
           h('h2', { className: 'tpsx-card-title' }, t('detail')),
         ),
         h('p', { className: 'tpsx-formula' }, t('tpsFormula')),
+        h('p', { className: 'tpsx-formula' }, t('ttftFormula')),
+        h('p', { className: 'tpsx-formula' }, t('errorFormula')),
         h('p', { className: 'tpsx-card-note' }, t('tpsCaveat')),
         h('p', { className: 'tpsx-card-note' }, t('turnSampleNote')),
         h('p', { className: 'tpsx-card-note' }, t('autoRefresh')),
@@ -956,6 +1121,8 @@ window.__ModuleLoader__.load({
           ? h('dl', { className: 'tpsx-facts' },
               h('div', null, h('dt', null, t('measured')), h('dd', null, `${formatNumber(scan.measuredResponses, 0)} / ${formatNumber(scan.responses, 0)}`)),
               h('div', null, h('dt', null, t('coverageLabel')), h('dd', null, formatPercent(scan.coverage ?? 0))),
+              h('div', null, h('dt', null, t('ttftMeasured')), h('dd', null, `${formatNumber(scan.ttftMeasured, 0)} / ${formatNumber((scan.requests ?? 0) - (scan.errors ?? 0), 0)}`)),
+              h('div', null, h('dt', null, t('errorRate')), h('dd', null, `${formatNumber(scan.errors, 0)} / ${formatNumber(scan.requests, 0)} · ${formatPercent(scan.errorRate ?? 0)}`)),
               excluded > 0
                 ? h('div', null, h('dt', null, t('excludedLabel')), h('dd', null, formatNumber(excluded, 0)))
                 : null,
@@ -965,7 +1132,39 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function LineCard({ t, title, note, aria, series, xKind, range, zone }) {
+    function ErrorBreakdown({ t, totals }) {
+      const codes = Array.isArray(totals.errorCodes) ? totals.errorCodes : []
+      const shown = codes.reduce((sum, entry) => sum + entry.count, 0)
+      const other = Math.max(0, totals.errors - shown)
+      const rows = other > 0 ? [...codes, { code: t('otherErrors'), count: other }] : codes
+      const max = rows.reduce((value, entry) => Math.max(value, entry.count), 0)
+      return h('section', { className: 'tpsx-card tpsx-error-card-panel' },
+        h('div', { className: 'tpsx-card-head' },
+          h('div', null,
+            h('h2', { className: 'tpsx-card-title' }, t('errorBreakdown')),
+            h('p', { className: 'tpsx-card-note' }, t('errorBreakdownNote')),
+          ),
+          h('span', { className: 'tpsx-mini-pill' }, `${t('errors')} ${formatNumber(totals.errors, 0)} / ${formatNumber(totals.requests, 0)}`),
+        ),
+        rows.length === 0
+          ? h('div', { className: 'tpsx-error-empty' }, t('noErrors'))
+          : h('ul', { className: 'tpsx-error-list' },
+              rows.map(code => h('li', { key: code.code, className: 'tpsx-error-row' },
+                h('span', { className: 'tpsx-error-code' }, code.code),
+                h('span', { className: 'tpsx-error-track' },
+                  h('span', {
+                    className: 'tpsx-error-fill',
+                    style: { width: `${max > 0 ? (code.count / max) * 100 : 0}%` },
+                  }),
+                ),
+                h('span', { className: 'tpsx-error-count' }, formatNumber(code.count, 0)),
+                h('span', { className: 'tpsx-error-share' }, formatPercent(totals.errors > 0 ? code.count / totals.errors : 0)),
+              )),
+            ),
+      )
+    }
+
+    function LineCard({ t, title, note, aria, series, xKind, range, zone, metric = 'tps' }) {
       return h('section', { className: 'tpsx-card' },
         h('div', { className: 'tpsx-card-head' },
           h('div', null,
@@ -974,11 +1173,11 @@ window.__ModuleLoader__.load({
           ),
           h('span', { className: 'tpsx-card-hint' }, t('legendHint')),
         ),
-        h(LineChart, { t, series, xKind, range, aria, zone }),
+        h(LineChart, { t, series, xKind, range, aria, zone, metric }),
       )
     }
 
-    function LineChart({ t, series, xKind, range, aria, zone }) {
+    function LineChart({ t, series, xKind, range, aria, zone, metric = 'tps' }) {
       const [container, width] = useElementWidth()
       const keys = series.map(entry => entry.key).join('\u0000')
       const [hidden, setHidden] = useState(() => new Set())
@@ -1096,7 +1295,7 @@ window.__ModuleLoader__.load({
                 'aria-label': aria,
               },
               h('title', null, aria),
-              h('desc', null, `${series.map(entry => entry.label).join(', ')}. ${t('avgTps')} up to ${formatTps(maxY)} tok/s.`),
+              h('desc', null, `${series.map(entry => entry.label).join(', ')}. ${metric === 'ttft' ? t('ttft') : t('avgTps')} up to ${metric === 'ttft' ? formatLatency(maxY) : `${formatTps(maxY)} tok/s`}.`),
               yTicks.map((tick, index) => h('g', { key: `y-${index}` },
                 h('line', {
                   x1: margin.left, x2: margin.left + plotWidth,
@@ -1107,7 +1306,7 @@ window.__ModuleLoader__.load({
                   x: margin.left - 8, y: yScale(tick) + 4,
                   textAnchor: 'end',
                   style: { fill: 'var(--dsw-alias-label-tertiary, #888)', fontSize: 10 },
-                }, formatNumber(tick, Number.isInteger(tick) ? 0 : 1)),
+                }, metric === 'ttft' ? formatLatency(tick) : formatNumber(tick, Number.isInteger(tick) ? 0 : 1)),
               )),
               ticks.map((tick, index) => h('text', {
                 key: `x-${index}`,
@@ -1178,20 +1377,25 @@ window.__ModuleLoader__.load({
                   return h('div', { key: row.key, className: 'tpsx-tooltip-row' },
                     h('span', { className: 'tpsx-legend-dot', style: { background: row.color } }),
                     h('span', { className: 'tpsx-tooltip-label' }, row.label),
-                    h('span', { className: 'tpsx-tooltip-value' }, measured ? `${formatTps(row.point.y)} tok/s` : t('tooltipNoValue')),
+                    h('span', { className: 'tpsx-tooltip-value' }, measured
+                      ? (metric === 'ttft' ? formatLatency(row.point.y) : `${formatTps(row.point.y)} tok/s`)
+                      : t('tooltipNoValue')),
                     measured
-                      ? h('span', { className: 'tpsx-tooltip-meta' }, t('turnsCount', { count: formatNumber(row.point.turns ?? 0, 0) }))
+                      ? h('span', { className: 'tpsx-tooltip-meta' },
+                          metric === 'ttft'
+                            ? t('requestsCount', { count: formatNumber(row.point.requests ?? 0, 0) })
+                            : t('turnsCount', { count: formatNumber(row.point.turns ?? 0, 0) }))
                       : null,
                   )
                 }),
               )
             : null,
         ),
-        anyData ? h(ChartDataTable, { t, series: visible, xKind, zone }) : null,
+        anyData ? h(ChartDataTable, { t, series: visible, xKind, zone, metric }) : null,
       )
     }
 
-    function ChartDataTable({ t, series, xKind, zone }) {
+    function ChartDataTable({ t, series, xKind, zone, metric = 'tps' }) {
       const values = new Set()
       for (const entry of series) for (const point of entry.points) values.add(point.x)
       const xValues = [...values].sort((left, right) => left - right)
@@ -1202,7 +1406,7 @@ window.__ModuleLoader__.load({
             h('thead', null,
               h('tr', null,
                 h('th', { scope: 'col' }, xKind === 'date' ? t('day') : t('hour')),
-                series.map(entry => h('th', { key: entry.key, scope: 'col' }, `${entry.label} (tok/s)`)),
+                series.map(entry => h('th', { key: entry.key, scope: 'col' }, `${entry.label} (${metric === 'ttft' ? 'TTFT' : 'tok/s'})`)),
               ),
             ),
             h('tbody', null,
@@ -1213,7 +1417,7 @@ window.__ModuleLoader__.load({
                   series.map(entry => {
                     const point = entry.points.find(candidate => candidate.x === value)
                     return h('td', { key: entry.key }, point !== null && point !== undefined && Number.isFinite(point.y)
-                      ? formatTps(point.y)
+                      ? (metric === 'ttft' ? formatLatency(point.y) : formatTps(point.y))
                       : '—')
                   }),
                 )
@@ -1363,7 +1567,6 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'tpsx-empty-card' },
         h('div', { className: 'tpsx-empty-glyph', 'aria-hidden': 'true' },
           h('span', null, t('noDataGlyph')),
-          h('span', null, 'tok/s'),
         ),
         h('h2', null, t('noData')),
         h('p', null, t('noDataHint')),
@@ -1371,7 +1574,7 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'tpsx-empty-meta' },
               h('span', null, t('rangeLabel', { from: data.range.from, to: data.range.to })),
               h('span', { className: 'tpsx-dot-sep' }, '·'),
-              h('span', null, t('rangeSummary', { turns: '0', responses: '0' })),
+              h('span', null, t('rangeSummary', { turns: '0', responses: '0', errors: '0' })),
             )
           : null,
       )
@@ -1620,7 +1823,7 @@ window.__ModuleLoader__.load({
 }
 .tpsx-stats-band {
   display: grid;
-  grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .tpsx-kpi {
@@ -1674,6 +1877,15 @@ window.__ModuleLoader__.load({
 .tpsx-scan-muted { color: var(--dsw-alias-label-tertiary, #999); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .tpsx-scan-sub { color: var(--dsw-alias-label-tertiary, #999); font-size: 10.5px; }
 .tpsx-scan-warn { color: var(--dsw-alias-state-warn-label, #b45309); font-size: 10.5px; }
+.tpsx-mobile-provider { padding: 10px 0; border-bottom: 1px solid var(--dsw-alias-border-l1, #eee); }
+.tpsx-mobile-provider:first-child { padding-top: 0; }
+.tpsx-mobile-provider:last-child { padding-bottom: 0; border-bottom: 0; }
+.tpsx-mobile-provider-active { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 5%, transparent); border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+.tpsx-mobile-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; margin-top: 8px; }
+.tpsx-mobile-metric { display: flex; flex-direction: column; min-width: 0; }
+.tpsx-mobile-label { color: var(--dsw-alias-label-tertiary, #888); font-size: 9px; letter-spacing: .03em; text-transform: uppercase; }
+.tpsx-mobile-metric strong { margin-top: 1px; font-size: 14px; font-weight: 680; font-variant-numeric: tabular-nums; }
+.tpsx-mobile-sub { overflow: hidden; margin-top: 1px; color: var(--dsw-alias-label-tertiary, #888); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
 .tpsx-two-col { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .85fr); gap: 16px; align-items: start; }
 .tpsx-card {
   min-width: 0;
@@ -1718,9 +1930,13 @@ window.__ModuleLoader__.load({
 .tpsx-tr:hover { background: var(--dsw-alias-interactive-bg-hover, #f7f7f8); }
 .tpsx-tr-active { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 6%, transparent); }
 .tpsx-table .tpsx-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tpsx-metric-strong { display: block; font-weight: 650; }
+.tpsx-metric-sub { display: block; margin-top: 2px; color: var(--dsw-alias-label-tertiary, #888); font-size: 9.5px; font-weight: 400; letter-spacing: 0; }
+.tpsx-metric-error { color: var(--dsw-alias-state-error-primary, #d33); }
 .tpsx-strong { font-weight: 650; }
 .tpsx-muted { color: var(--dsw-alias-label-secondary, #666); }
-.tpsx-provider-cell { min-width: 170px; }
+.tpsx-provider-cell { min-width: 190px; }
+.tpsx-mobile-providers { display: none; }
 .tpsx-provider-button {
   display: inline-flex;
   align-items: center;
@@ -1760,17 +1976,25 @@ window.__ModuleLoader__.load({
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tpsx-share-col { width: 118px; }
+.tpsx-share-col { width: 106px; }
 .tpsx-share { display: flex; align-items: center; gap: 6px; }
 .tpsx-share-track { width: 72px; height: 4px; overflow: hidden; border-radius: 999px; background: var(--dsw-alias-bg-skeleton, rgba(127,127,127,.16)); }
 .tpsx-share-fill { height: 100%; border-radius: inherit; }
 .tpsx-share-value { min-width: 32px; color: var(--dsw-alias-label-tertiary, #999); font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
-.tpsx-note-card { position: sticky; top: 12px; }
+.tpsx-note-card { position: static; }
 .tpsx-formula { margin: 0 0 9px; color: var(--dsw-alias-label-primary, #111); font-size: 12px; line-height: 1.65; }
 .tpsx-facts { display: flex; flex-direction: column; gap: 7px; margin: 14px 0 0; padding-top: 11px; border-top: 1px solid var(--dsw-alias-border-l1, #eee); }
 .tpsx-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .tpsx-facts dt { color: var(--dsw-alias-label-tertiary, #888); font-size: 10px; }
 .tpsx-facts dd { margin: 0; color: var(--dsw-alias-label-secondary, #555); font-size: 10.5px; text-align: right; }
+.tpsx-error-list { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.tpsx-error-row { display: grid; grid-template-columns: minmax(74px, auto) minmax(40px, 1fr) auto auto; align-items: center; gap: 8px; font-size: 10.5px; }
+.tpsx-error-code { overflow: hidden; color: var(--dsw-alias-label-primary, #111); font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.tpsx-error-track { height: 5px; overflow: hidden; border-radius: 999px; background: var(--dsw-alias-bg-skeleton, rgba(127,127,127,.16)); }
+.tpsx-error-fill { display: block; height: 100%; border-radius: inherit; background: var(--dsw-alias-state-error-primary, #ef4444); }
+.tpsx-error-count { font-variant-numeric: tabular-nums; text-align: right; }
+.tpsx-error-share { min-width: 34px; color: var(--dsw-alias-label-tertiary, #888); font-variant-numeric: tabular-nums; text-align: right; }
+.tpsx-error-empty { padding: 22px 8px; color: var(--dsw-alias-label-tertiary, #888); font-size: 11.5px; text-align: center; }
 .tpsx-chart { position: relative; min-width: 0; }
 .tpsx-legend { display: flex; flex-wrap: wrap; gap: 3px 8px; margin: -3px 0 4px; }
 .tpsx-legend-item {
@@ -1917,7 +2141,6 @@ window.__ModuleLoader__.load({
   font-weight: 720;
   letter-spacing: -.04em;
 }
-.tpsx-empty-glyph span:last-child { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--dsw-alias-label-tertiary, #999); }
 .tpsx-empty-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; color: var(--dsw-alias-label-tertiary, #999); font-size: 10.5px; }
 .tpsx-scan-card { text-align: center; }
 .tpsx-scan-orb { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 10%, transparent); }
@@ -1964,7 +2187,7 @@ window.__ModuleLoader__.load({
   font-weight: 700;
 }
 .tpsx-error-message { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 11px !important; overflow-wrap: anywhere; }
-.tpsx-skeleton-band { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 10px; }
+.tpsx-skeleton-band { display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 10px; }
 .tpsx-skeleton { border-radius: 12px; background: linear-gradient(100deg, var(--dsw-alias-bg-skeleton, rgba(127,127,127,.12)) 20%, var(--dsw-alias-bg-layer-1, #fff) 40%, var(--dsw-alias-bg-skeleton, rgba(127,127,127,.12)) 60%); background-size: 220% 100%; animation: tpsx-shimmer 1.4s linear infinite; }
 .tpsx-skeleton-kpi { height: 106px; }
 .tpsx-skeleton-chart { height: 300px; margin-top: 16px; }
@@ -1982,6 +2205,10 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
   border: 0;
 }
+@media (max-width: 1120px) {
+  .tpsx-stats-band, .tpsx-skeleton-band { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tpsx-kpi-hero { grid-column: span 2; }
+}
 @media (max-width: 1080px) {
   .tpsx-two-col { grid-template-columns: 1fr; }
   .tpsx-note-card { position: static; }
@@ -1992,6 +2219,10 @@ window.__ModuleLoader__.load({
   .tpsx-header { flex-direction: column; gap: 12px; }
   .tpsx-header-actions { padding-top: 0; }
   .tpsx-zone { margin-left: 0; width: 100%; }
+}
+@media (max-width: 800px) {
+  .tpsx-provider-table-wrap { display: none; }
+  .tpsx-mobile-providers { display: block; }
 }
 @media (max-width: 640px) {
   .tpsx-shell { padding: calc(var(--dsh-frame-top-clearance, 0px) + 16px) 14px 36px; }
@@ -2017,14 +2248,14 @@ window.__ModuleLoader__.load({
 `
 
     function applyStyle() {
-      const id = 'dsh-tps-statistic/styles'
+      const id = 'dsh-provider-statistic/styles'
       const existing = document.querySelector(`style[data-plugin-css="${id}"]`)
       if (existing !== null) {
         existing.textContent = STYLE
         return () => { existing.remove() }
       }
       const style = document.createElement('style')
-      style.dataset.plugin = 'dsh-tps-statistic'
+      style.dataset.plugin = 'dsh-provider-statistic'
       style.dataset.pluginCss = id
       style.textContent = STYLE
       document.head.appendChild(style)
@@ -2036,8 +2267,8 @@ window.__ModuleLoader__.load({
      * @param {any} ctx - client plugin context.
      */
     function apply(ctx) {
-      ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'dsh-tps-statistic: dictionaries')
-      ctx.effect(applyStyle, 'dsh-tps-statistic: styles')
+      ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'dsh-provider-statistic: dictionaries')
+      ctx.effect(applyStyle, 'dsh-provider-statistic: styles')
       const t = ctx.locale.bind(NS)
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
         name: 'sidebar.panellist',
@@ -2050,11 +2281,11 @@ window.__ModuleLoader__.load({
         name: 'main',
         key: PANEL_ID,
         locale: NS,
-      }, TpsPage))
+      }, ProviderPage))
     }
 
     return {
-      name: 'dsh-tps-statistic',
+      name: 'dsh-provider-statistic',
       inject: ['slots', 'locale'],
       apply,
     }

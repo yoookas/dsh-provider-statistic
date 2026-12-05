@@ -1,13 +1,14 @@
 /**
- * Host half of `dsh-tps-statistic`: scans durable Session logs for per-turn
- * decode throughput and serves a compact aggregation to the browser panel.
+ * Host half of `dsh-provider-statistic`: scans durable Session logs for
+ * per-turn decode throughput, per-request TTFT, and model-attempt error rates,
+ * then serves one compact aggregation to the browser panel.
  */
 
-import { TpsStore } from './lib/store.js'
+import { ProviderStore } from './lib/store.js'
 
 export const inject = ['webServer', 'sessionPersistence']
 
-const ROUTE = '/api/dsh-tps-statistic'
+const ROUTE = '/api/dsh-provider-statistic'
 
 /**
  * Register the read-only statistics endpoint while the plugin is active.
@@ -15,7 +16,7 @@ const ROUTE = '/api/dsh-tps-statistic'
  * @param {{ concurrency?: number, staleMs?: number }} [config]
  */
 export function apply(ctx, config = {}) {
-  const store = new TpsStore(ctx, config ?? {})
+  const store = new ProviderStore(ctx, config ?? {})
   const dispose = ctx.webServer.register({
     kind: 'prefix',
     path: ROUTE,
@@ -44,17 +45,16 @@ export function apply(ctx, config = {}) {
         sendJson(res, 200, store.query(request))
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        ctx.logger?.warn?.(`dsh-tps-statistic: query failed: ${message}`)
+        ctx.logger?.warn?.(`dsh-provider-statistic: query failed: ${message}`)
         sendJson(res, 500, { status: 'error', error: message })
       }
     },
   })
-  ctx.effect(() => dispose, 'dsh-tps-statistic: statistics route')
+  ctx.effect(() => dispose, 'dsh-provider-statistic: statistics route')
   // Warm the cache in the background so the first panel visit is usually instant.
-  // A timer rather than an immediate scan keeps profile startup responsive.
   const timer = setTimeout(() => { void store.refresh() }, 2_500)
   timer.unref?.()
-  ctx.effect(() => () => clearTimeout(timer), 'dsh-tps-statistic: warm timer')
+  ctx.effect(() => () => clearTimeout(timer), 'dsh-provider-statistic: warm timer')
 }
 
 function cleanDate(value) {

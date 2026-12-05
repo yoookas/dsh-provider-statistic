@@ -1,8 +1,8 @@
 {
-  "name": "dsh-tps-statistic",
-  "version": "0.1.0",
+  "name": "dsh-provider-statistic",
+  "version": "0.2.0",
   "private": true,
-  "description": "Cross-session tok/s analytics for DeepSeek Harness, grouped by model provider with date ranges, daily trends, time-of-day curves, and a day-by-slot heatmap.",
+  "description": "Cross-session model-provider analytics for DeepSeek Harness: per-turn TPS, first-token latency, and model-attempt error rate, with date ranges, daily trends, time-of-day curves, and a day-by-slot heatmap.",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -28,8 +28,11 @@
     "dsh",
     "dsh-plugin",
     "tps",
-    "throughput",
-    "tokens-per-second"
+    "ttft",
+    "tokens-per-second",
+    "provider",
+    "latency",
+    "errors"
   ],
   "license": "MIT",
   "dsh": {

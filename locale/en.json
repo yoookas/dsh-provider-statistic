@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "TPS analytics",
+    "description": "Per-turn tok/s across sessions, grouped by model provider with date-range averages, daily trends, time-of-day curves, and a day-by-slot heatmap.",
+    "detail": "docs/DETAIL.md"
+  }
+}

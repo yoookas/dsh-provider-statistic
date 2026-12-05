@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "TPS 统计",
+    "description": "按会话轮次统计每个模型提供商的 tok/s：日期范围平均、每日趋势、一天中的时段曲线，以及每天 × 时段热力图。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

@@ -1,0 +1,9 @@
+# Browser build of the TPS dashboard. The Host half serves a read-only JSON
+# endpoint under /api/dsh-tps-statistic; the Client half registers the sidebar
+# entry and the main-column page.
+- insert:
+    - id: dsh-tps-statistic
+      name: dsh-tps-statistic
+      config:
+        concurrency: 6
+        staleMs: 60000
